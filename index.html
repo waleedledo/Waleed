@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>استعلام الحضور والانصراف</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    body { font-family: Tahoma, Arial; background:#f5f5f5; margin:0; }
+    header { background:#0f172a; color:#fff; padding:15px; text-align:center; }
+    .container { padding:15px; }
+    input, select, button {
+      width:100%; padding:10px; margin-bottom:10px;
+      border-radius:8px; border:1px solid #ccc;
+    }
+    button { background:#2563eb; color:#fff; font-size:16px; cursor:pointer; }
+    .card {
+      background:#fff; padding:12px; margin-bottom:10px;
+      border-radius:10px; box-shadow:0 2px 6px rgba(0,0,0,.1);
+    }
+    .present { color:green; font-weight:bold; }
+    .late { color:orange; font-weight:bold; }
+    .absent { color:red; font-weight:bold; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h2>استعلام الحضور والانصراف</h2>
+</header>
+
+<div class="container">
+
+  <input type="date" id="date" />
+
+  <input type="text" id="employee" placeholder="اسم أو كود الموظف" />
+
+  <select id="shift">
+    <option value="">كل الورديات</option>
+    <option value="Morning">صباحية</option>
+    <option value="Night">مسائية</option>
+  </select>
+
+  <select id="status">
+    <option value="">كل الحالات</option>
+    <option value="Present">حاضر</option>
+    <option value="Late">متأخر</option>
+    <option value="Absent">غائب</option>
+  </select>
+
+  <button onclick="loadData()">بحث</button>
+
+  <div id="results"></div>
+
+</div>
+
+<script>
+  // 🔹 غيّر القيم التالية إلى بيانات Supabase الخاصة بك
+  const supabaseUrl = "https://gaoquyfyrbinbzlxzwou.supabase.co";
+  const supabaseKey = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imdhb3F1eWZ5cmJpbmJ6bHh6d291Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjU1NDM3MTUsImV4cCI6MjA4MTExOTcxNX0._dvzLe_ph126BlRLsyNqG2DOxwRmnePcDBbG-R6rxNo";
+  const supabase = supabase.createClient(supabaseUrl, supabaseKey);
+
+  async function loadData() {
+    document.getElementById('results').innerHTML = "جارٍ التحميل...";
+
+    let query = supabase.from('attendance_records').select('*');
+
+    const date = document.getElementById('date').value;
+    const emp = document.getElementById('employee').value;
+    const shift = document.getElementById('shift').value;
+    const status = document.getElementById('status').value;
+
+    if (date) query = query.eq('date', date);
+    if (shift) query = query.eq('shift', shift);
+    if (status) query = query.eq('status', status);
+    if (emp) query = query.or(`employee_name.ilike.%${emp}%,employee_id.ilike.%${emp}%`);
+
+    const { data, error } = await query.order('date', { ascending: false });
+
+    if (error) {
+      document.getElementById('results').innerHTML = "خطأ في تحميل البيانات";
+      console.error(error);
+      return;
+    }
+
+    if (!data || data.length === 0) {
+      document.getElementById('results').innerHTML = "لا توجد بيانات";
+      return;
+    }
+
+    let html = "";
+    data.forEach(r => {
+      html += `
+        <div class="card">
+          <div><b>${r.employee_name}</b> (${r.employee_id})</div>
+          <div>📅 ${r.date}</div>
+          <div>⏱ ${r.check_in || '--'} → ${r.check_out || '--'}</div>
+          <div class="${r.status.toLowerCase()}">الحالة: ${r.status || '--'}</div>
+          <div>📝 ${r.notes || ''}</div>
+        </div>
+      `;
+    });
+
+    document.getElementById('results').innerHTML = html;
+  }
+</script>
+
+</body>
+</html>
